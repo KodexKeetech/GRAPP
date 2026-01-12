@@ -1,0 +1,1090 @@
+// Helper to ensure finite values for gradients
+function ensureFinite(value, fallback = 0) {
+  return isFinite(value) ? value : fallback;
+}
+
+// Background and particle rendering for different biomes
+export function drawBackground(ctx, biome, time, cameraX) {
+  // Handle arcane biome
+  if (biome.key === 'arcane') {
+    drawArcaneBackground(ctx, time, cameraX);
+    return;
+  }
+  
+  // Handle secret/hidden levels with unique backgrounds
+  if (biome.key === 'secret' || biome.isHidden) {
+    drawSecretBackground(ctx, biome, time, cameraX);
+    return;
+  }
+  
+  const { background } = biome;
+  
+  // Sky gradient with safety checks
+  const gradient = ctx.createLinearGradient(
+    ensureFinite(0), ensureFinite(0), 
+    ensureFinite(0), ensureFinite(600)
+  );
+  gradient.addColorStop(0, background.sky[0]);
+  gradient.addColorStop(0.5, background.sky[1]);
+  gradient.addColorStop(1, background.sky[2]);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 800, 600);
+
+  // Stars (for forest and void) with parallax
+  if (background.stars) {
+    drawStars(ctx, time, cameraX, biome.key === 'void');
+  }
+
+  // Biome-specific background elements
+  switch (biome.key) {
+    case 'forest':
+      drawForestBackground(ctx, time, cameraX);
+      break;
+    case 'volcano':
+      drawVolcanoBackground(ctx, time, cameraX);
+      break;
+    case 'ice':
+      drawIceBackground(ctx, time, cameraX);
+      break;
+    case 'void':
+      drawVoidBackground(ctx, time, cameraX);
+      break;
+    case 'sky':
+      drawSkyBackground(ctx, time, cameraX);
+      break;
+    case 'ruins':
+      drawRuinsBackground(ctx, time, cameraX);
+      break;
+    case 'crystal':
+      drawCrystalBackground(ctx, time, cameraX);
+      break;
+    case 'techno':
+      drawTechnoBackground(ctx, time, cameraX);
+      break;
+    case 'arcane':
+      // Already handled above, but fallback
+      break;
+  }
+}
+
+function drawStars(ctx, time, cameraX, isVoid) {
+  // Multiple star layers with different parallax speeds
+  for (let layer = 0; layer < 3; layer++) {
+    const parallaxSpeed = 0.02 + layer * 0.03;
+    const starColor = isVoid ? (layer === 0 ? '#7C3AED' : layer === 1 ? '#A855F7' : '#C084FC') : '#fff';
+    ctx.fillStyle = starColor;
+    
+    for (let i = 0; i < 20; i++) {
+      const starX = Math.round(((i * 137 + layer * 50 - cameraX * parallaxSpeed) % 850 + 850) % 850 - 25);
+      const starY = (i * 73 + layer * 30) % 350;
+      const size = (i % 3) + 1 - layer * 0.3;
+      const twinkle = Math.sin(time * 0.08 + i * 1.5 + layer) * 0.4 + 0.6;
+      ctx.globalAlpha = twinkle * (0.3 + layer * 0.1);
+      ctx.beginPath();
+      ctx.arc(starX, starY, Math.max(0.5, size), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawForestBackground(ctx, time, cameraX) {
+  // Mystical fog layers
+  const fog1 = ctx.createLinearGradient(0, 300, 0, 500);
+  fog1.addColorStop(0, 'rgba(20, 60, 40, 0)');
+  fog1.addColorStop(0.5, 'rgba(20, 60, 40, 0.15)');
+  fog1.addColorStop(1, 'rgba(20, 60, 40, 0.3)');
+  ctx.fillStyle = fog1;
+  ctx.fillRect(0, 300, 800, 200);
+  
+  // Far mountains (slowest parallax)
+  ctx.fillStyle = '#0a1f14';
+  for (let i = 0; i < 4; i++) {
+    const mtnX = Math.round(((i * 300 - cameraX * 0.05) % 1300) - 200);
+    drawMountainShape(ctx, mtnX, 420, 280, 200);
+  }
+  
+  // Mid-distance trees
+  ctx.fillStyle = '#0D3320';
+  for (let i = 0; i < 12; i++) {
+    const treeX = Math.round(((i * 100 - cameraX * 0.15) % 1200) - 80);
+    const treeHeight = 100 + (i % 3) * 40;
+    const sway = Math.sin(time * 0.02 + i) * 3;
+    ctx.beginPath();
+    ctx.moveTo(treeX, 480);
+    ctx.lineTo(treeX + 25 + sway, 480 - treeHeight);
+    ctx.lineTo(treeX + 50, 480);
+    ctx.closePath();
+    ctx.fill();
+  }
+  
+  // Close trees (faster parallax)
+  ctx.fillStyle = '#166534';
+  for (let i = 0; i < 8; i++) {
+    const treeX = Math.round(((i * 150 - cameraX * 0.3) % 1300) - 100);
+    const treeHeight = 120 + (i % 2) * 50;
+    const sway = Math.sin(time * 0.03 + i * 0.5) * 5;
+    ctx.beginPath();
+    ctx.moveTo(treeX, 520);
+    ctx.lineTo(treeX + 35 + sway, 520 - treeHeight);
+    ctx.lineTo(treeX + 70, 520);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawMountainShape(ctx, x, y, width, height) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + width * 0.4, y - height * 0.8);
+  ctx.lineTo(x + width * 0.5, y - height);
+  ctx.lineTo(x + width * 0.6, y - height * 0.85);
+  ctx.lineTo(x + width, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawVolcanoBackground(ctx, time, cameraX) {
+  // Pulsing lava glow at bottom
+  const glowPulse = Math.sin(time * 0.05) * 0.15 + 0.6;
+  const lavaGlow = ctx.createLinearGradient(0, 450, 0, 600);
+  lavaGlow.addColorStop(0, 'rgba(234, 88, 12, 0)');
+  lavaGlow.addColorStop(0.5, `rgba(234, 88, 12, ${glowPulse * 0.4})`);
+  lavaGlow.addColorStop(1, `rgba(234, 88, 12, ${glowPulse})`);
+  ctx.fillStyle = lavaGlow;
+  ctx.fillRect(0, 450, 800, 150);
+
+  // Far volcanic mountains
+  ctx.fillStyle = '#1c1917';
+  for (let i = 0; i < 3; i++) {
+    const vx = Math.round(((i * 400 - cameraX * 0.04) % 1300) - 200);
+    drawMountainShape(ctx, vx, 500, 280, 220);
+  }
+}
+
+function drawIceBackground(ctx, time, cameraX) {
+  // Simplified aurora effect
+  const auroraGrad = ctx.createLinearGradient(0, 100, 0, 250);
+  auroraGrad.addColorStop(0, 'transparent');
+  auroraGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.15)');
+  auroraGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = auroraGrad;
+  ctx.fillRect(0, 100, 800, 150);
+  
+  // Far ice mountains with snow caps
+  ctx.fillStyle = '#bae6fd';
+  for (let i = 0; i < 3; i++) {
+    const mx = Math.round(((i * 350 - cameraX * 0.04) % 1200) - 150);
+    ctx.beginPath();
+    ctx.moveTo(mx, 480);
+    ctx.lineTo(mx + 100, 280);
+    ctx.lineTo(mx + 140, 220);
+    ctx.lineTo(mx + 180, 290);
+    ctx.lineTo(mx + 300, 480);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Snow cap
+    ctx.fillStyle = '#f0f9ff';
+    ctx.beginPath();
+    ctx.moveTo(mx + 90, 300);
+    ctx.lineTo(mx + 140, 220);
+    ctx.lineTo(mx + 190, 310);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#bae6fd';
+  }
+  
+  // Mid ice formations
+  ctx.fillStyle = '#e0f2fe';
+  for (let i = 0; i < 5; i++) {
+    const ix = Math.round(((i * 200 - cameraX * 0.12) % 1100) - 80);
+    ctx.beginPath();
+    ctx.moveTo(ix, 500);
+    ctx.lineTo(ix + 30, 400);
+    ctx.lineTo(ix + 50, 360);
+    ctx.lineTo(ix + 70, 410);
+    ctx.lineTo(ix + 100, 500);
+    ctx.closePath();
+    ctx.fill();
+  }
+  
+  // Ice crystals (reduced count)
+  ctx.fillStyle = '#7dd3fc';
+  for (let i = 0; i < 4; i++) {
+    const cx = Math.round(((i * 200 - cameraX * 0.2) % 1100) - 60);
+    drawIceCrystalShape(ctx, cx, 450, 30);
+  }
+}
+
+function drawIceCrystalShape(ctx, x, y, size) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + size * 0.3, y - size);
+  ctx.lineTo(x + size * 0.5, y - size * 0.4);
+  ctx.lineTo(x + size * 0.7, y - size * 0.9);
+  ctx.lineTo(x + size, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawSkyBackground(ctx, time, cameraX) {
+  // Simplified clouds - 2 layers instead of 3
+  for (let layer = 0; layer < 2; layer++) {
+    const parallax = 0.03 + layer * 0.05;
+    const cloudY = 100 + layer * 120;
+    const cloudAlpha = 0.9 - layer * 0.2;
+    
+    for (let i = 0; i < 4; i++) {
+      const cx = Math.round(((i * 220 + layer * 60 - cameraX * parallax) % 1100) - 150);
+      ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
+      
+      // Simplified cloud shape
+      ctx.beginPath();
+      ctx.arc(cx, cloudY, 40, 0, Math.PI * 2);
+      ctx.arc(cx + 40, cloudY, 45, 0, Math.PI * 2);
+      ctx.arc(cx + 25, cloudY - 15, 30, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  
+  // Simplified floating islands
+  for (let i = 0; i < 3; i++) {
+    const ix = Math.round(((i * 350 - cameraX * 0.1) % 1400) - 200);
+    const iy = 380 + (i % 2) * 60;
+    
+    // Island
+    ctx.fillStyle = '#78716C';
+    ctx.beginPath();
+    ctx.ellipse(ix + 70, iy, 70, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Grass top
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.ellipse(ix + 70, iy - 10, 65, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawRuinsBackground(ctx, time, cameraX) {
+  // Desert dunes
+  ctx.fillStyle = '#D6D3D1';
+  for (let i = 0; i < 5; i++) {
+    const dx = Math.round(((i * 250 - cameraX * 0.05) % 1400) - 200);
+    ctx.beginPath();
+    ctx.moveTo(dx, 500);
+    ctx.quadraticCurveTo(dx + 100, 400 - (i % 2) * 30, dx + 200, 500);
+    ctx.fill();
+  }
+  
+  // Ancient pillars
+  for (let i = 0; i < 6; i++) {
+    const px = Math.round(((i * 180 - cameraX * 0.12) % 1200) - 100);
+    const ph = 120 + (i % 3) * 40;
+    const broken = i % 2 === 0;
+    
+    ctx.fillStyle = '#A8A29E';
+    ctx.fillRect(px, 500 - ph, 30, broken ? ph - 30 : ph);
+    
+    // Pillar top
+    if (!broken) {
+      ctx.fillStyle = '#78716C';
+      ctx.fillRect(px - 5, 500 - ph - 15, 40, 15);
+    }
+    
+    // Cracks
+    ctx.strokeStyle = '#57534E';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + 10, 500 - ph + 20);
+    ctx.lineTo(px + 15, 500 - ph + 60);
+    ctx.lineTo(px + 8, 500 - ph + 100);
+    ctx.stroke();
+  }
+  
+  // Pyramids in distance
+  for (let i = 0; i < 2; i++) {
+    const pyrX = Math.round(((i * 500 + 200 - cameraX * 0.03) % 1200) - 100);
+    ctx.fillStyle = '#CA8A04';
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    ctx.moveTo(pyrX, 450);
+    ctx.lineTo(pyrX + 80, 280);
+    ctx.lineTo(pyrX + 160, 450);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  
+  // Hieroglyphics on pillars
+  ctx.fillStyle = '#78350F';
+  for (let i = 0; i < 4; i++) {
+    const hx = Math.round(((i * 180 - cameraX * 0.12) % 1200) - 100);
+    for (let j = 0; j < 3; j++) {
+      ctx.fillRect(hx + 8, 420 - j * 25, 14, 8);
+    }
+  }
+}
+
+function drawCrystalBackground(ctx, time, cameraX) {
+  // Simplified glow
+  const glowGrad = ctx.createRadialGradient(400, 300, 0, 400, 300, 350);
+  glowGrad.addColorStop(0, 'rgba(192, 132, 252, 0.06)');
+  glowGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, 0, 800, 600);
+  
+  // Reduced crystal formations
+  for (let i = 0; i < 5; i++) {
+    const cx = Math.round(((i * 180 - cameraX * 0.1) % 1300) - 100);
+    const ch = 100 + (i % 3) * 50;
+    const hue = 270 + (i % 3) * 25;
+    const pulse = Math.sin(time * 0.05 + i) * 0.2 + 0.7;
+    
+    ctx.fillStyle = `hsla(${hue}, 70%, 60%, ${pulse * 0.5})`;
+    
+    // Single crystal
+    ctx.beginPath();
+    ctx.moveTo(cx + 25, 500);
+    ctx.lineTo(cx + 15, 500 - ch);
+    ctx.lineTo(cx + 30, 500 - ch - 15);
+    ctx.lineTo(cx + 45, 500 - ch);
+    ctx.lineTo(cx + 35, 500);
+    ctx.fill();
+  }
+  
+  // Reduced sparkles
+  for (let i = 0; i < 8; i++) {
+    const rx = Math.round(((i * 120 - cameraX * 0.15) % 900 + 900) % 900 - 50);
+    const ry = 150 + (i % 3) * 130;
+    const sparkle = Math.sin(time * 0.15 + i * 2) * 0.5 + 0.5;
+    
+    if (sparkle > 0.75) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.globalAlpha = sparkle * 0.8;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawTechnoBackground(ctx, time, cameraX) {
+  // Simplified grid
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.15)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < 12; x++) {
+    const gx = Math.round(((x * 80 - cameraX * 0.08) % 1000) - 100);
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, 600);
+    ctx.stroke();
+  }
+  for (let y = 0; y < 8; y++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y * 80);
+    ctx.lineTo(800, y * 80);
+    ctx.stroke();
+  }
+  
+  // Simplified tech panels
+  for (let i = 0; i < 4; i++) {
+    const px = Math.round(((i * 220 - cameraX * 0.12) % 1200) - 100);
+    const ph = 140;
+    
+    ctx.fillStyle = '#1E293B';
+    ctx.strokeStyle = '#10B981';
+    ctx.lineWidth = 2;
+    ctx.fillRect(px, 500 - ph, 70, ph);
+    ctx.strokeRect(px, 500 - ph, 70, ph);
+    
+    // Simplified screen
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.6)';
+    ctx.fillRect(px + 10, 500 - ph + 30, 50, 30);
+  }
+}
+
+function drawArcaneBackground(ctx, time, cameraX) {
+  // Simplified arcane runes
+  ctx.strokeStyle = 'rgba(167, 139, 250, 0.2)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const runeX = Math.round((i * 180 - cameraX * 0.1) % 950 - 75);
+    const runeY = 120 + (i % 3) * 120;
+    
+    ctx.beginPath();
+    ctx.arc(runeX, runeY, 18, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  
+  // Crystal formations in background
+  for (let i = 0; i < 5; i++) {
+    const crystalX = Math.round((i * 200 - cameraX * 0.2) % 1000 - 100);
+    const crystalY = 450 + (i % 2) * 30;
+    
+    ctx.fillStyle = `rgba(99, 102, 241, 0.3)`;
+    ctx.beginPath();
+    ctx.moveTo(crystalX, crystalY);
+    ctx.lineTo(crystalX + 15, crystalY - 60 - (i % 3) * 20);
+    ctx.lineTo(crystalX + 30, crystalY);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.fillStyle = `rgba(129, 140, 248, 0.4)`;
+    ctx.beginPath();
+    ctx.moveTo(crystalX + 25, crystalY);
+    ctx.lineTo(crystalX + 35, crystalY - 40);
+    ctx.lineTo(crystalX + 45, crystalY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  
+  // Mystical fog at bottom
+  const fogGradient = ctx.createLinearGradient(0, 500, 0, 600);
+  fogGradient.addColorStop(0, 'rgba(99, 102, 241, 0)');
+  fogGradient.addColorStop(1, 'rgba(99, 102, 241, 0.3)');
+  ctx.fillStyle = fogGradient;
+  ctx.fillRect(0, 500, 800, 100);
+}
+
+function drawSecretBackground(ctx, biome, time, cameraX) {
+  const hiddenLevelId = biome.hiddenLevelId;
+  const bg = biome.background;
+  
+  // Base gradient from biome background
+  const gradient = ctx.createLinearGradient(0, 0, 0, 600);
+  gradient.addColorStop(0, bg.sky[0]);
+  gradient.addColorStop(0.5, bg.sky[1]);
+  gradient.addColorStop(1, bg.sky[2]);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 800, 600);
+  
+  // Stars if enabled
+  if (bg.stars) {
+    drawStars(ctx, time, cameraX, false);
+  }
+  
+  // Draw unique elements based on secret level type
+  switch (hiddenLevelId) {
+    case 'forest-secret':
+      drawFairyGroveBackground(ctx, time, cameraX);
+      break;
+    case 'volcano-secret':
+      drawLavaCoreBackground(ctx, time, cameraX);
+      break;
+    case 'ice-secret':
+      drawFrozenTempleBackground(ctx, time, cameraX);
+      break;
+    case 'void-secret':
+      drawHeartOfDarknessBackground(ctx, time, cameraX);
+      break;
+    case 'ultimate-challenge':
+      drawGauntletBackground(ctx, time, cameraX);
+      break;
+    case 'arcane-secret':
+      drawForbiddenLibraryBackground(ctx, time, cameraX);
+      break;
+    default:
+      drawSpaceBackground(ctx, time, cameraX);
+  }
+}
+
+function drawFairyGroveBackground(ctx, time, cameraX) {
+  // Magical giant mushrooms
+  for (let i = 0; i < 5; i++) {
+    const mx = Math.round(((i * 200 - cameraX * 0.1) % 1100) - 100);
+    const mushHeight = 150 + (i % 3) * 50;
+    
+    // Stem
+    ctx.fillStyle = '#8B7355';
+    ctx.fillRect(mx + 18, 500 - mushHeight, 14, mushHeight);
+    
+    // Cap
+    const capGlow = Math.sin(time * 0.05 + i) * 0.2 + 0.8;
+    ctx.fillStyle = `rgba(236, 72, 153, ${capGlow})`;
+    ctx.shadowColor = '#EC4899';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(mx + 25, 500 - mushHeight, 35, Math.PI, 0);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    
+    // Spots
+    ctx.fillStyle = '#FDF4FF';
+    ctx.beginPath();
+    ctx.arc(mx + 15, 500 - mushHeight - 10, 5, 0, Math.PI * 2);
+    ctx.arc(mx + 35, 500 - mushHeight - 8, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Fairy lights - reduced count
+  for (let i = 0; i < 20; i++) {
+    const fx = Math.round(((i * 70 - cameraX * 0.15) % 900 + 900) % 900 - 50);
+    const fy = 100 + (i % 5) * 90;
+    const pulse = Math.sin(time * 0.1 + i * 2) * 0.4 + 0.6;
+    const colors = ['#EC4899', '#8B5CF6', '#22D3EE', '#FBBF24', '#22C55E'];
+    
+    ctx.fillStyle = colors[i % 5];
+    ctx.shadowColor = colors[i % 5];
+    ctx.shadowBlur = 15 * pulse;
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+function drawLavaCoreBackground(ctx, time, cameraX) {
+  // Intense lava glow from below
+  const coreGlow = ctx.createLinearGradient(0, 300, 0, 600);
+  coreGlow.addColorStop(0, 'rgba(234, 88, 12, 0)');
+  coreGlow.addColorStop(0.5, 'rgba(234, 88, 12, 0.4)');
+  coreGlow.addColorStop(1, 'rgba(239, 68, 68, 0.9)');
+  ctx.fillStyle = coreGlow;
+  ctx.fillRect(0, 300, 800, 300);
+  
+  // Molten rock formations
+  for (let i = 0; i < 6; i++) {
+    const rx = Math.round(((i * 150 - cameraX * 0.08) % 1100) - 100);
+    const rh = 80 + (i % 3) * 40;
+    
+    ctx.fillStyle = '#1C1917';
+    ctx.beginPath();
+    ctx.moveTo(rx, 500);
+    ctx.lineTo(rx + 20, 500 - rh);
+    ctx.lineTo(rx + 50, 500 - rh + 20);
+    ctx.lineTo(rx + 70, 500);
+    ctx.fill();
+    
+    // Lava veins
+    const veinGlow = Math.sin(time * 0.1 + i) * 0.3 + 0.7;
+    ctx.strokeStyle = `rgba(249, 115, 22, ${veinGlow})`;
+    ctx.shadowColor = '#F97316';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(rx + 25, 500 - rh + 10);
+    ctx.lineTo(rx + 35, 500 - rh / 2);
+    ctx.lineTo(rx + 30, 500);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  
+  // Reduced magma bubbles
+  for (let i = 0; i < 10; i++) {
+    const bx = Math.round(((i * 90 - cameraX * 0.05) % 900 + 900) % 900 - 50);
+    const by = 550 - (time * 0.5 + i * 50) % 200;
+    const pulse = Math.sin(time * 0.15 + i) * 0.3 + 0.7;
+    
+    ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+    ctx.shadowColor = '#FBBF24';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(bx, by, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawFrozenTempleBackground(ctx, time, cameraX) {
+  // Simplified aurora effect
+  const auroraGrad = ctx.createLinearGradient(0, 100, 0, 250);
+  auroraGrad.addColorStop(0, 'transparent');
+  auroraGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.2)');
+  auroraGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = auroraGrad;
+  ctx.fillRect(0, 100, 800, 150);
+  
+  // Ice pillars/temple columns
+  for (let i = 0; i < 5; i++) {
+    const px = Math.round(((i * 200 - cameraX * 0.12) % 1200) - 100);
+    const ph = 200 + (i % 2) * 80;
+    
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.6)';
+    ctx.shadowColor = '#38BDF8';
+    ctx.shadowBlur = 15;
+    ctx.fillRect(px + 10, 500 - ph, 30, ph);
+    
+    // Ice crystal top
+    ctx.fillStyle = '#E0F2FE';
+    ctx.beginPath();
+    ctx.moveTo(px + 25, 500 - ph - 30);
+    ctx.lineTo(px + 5, 500 - ph);
+    ctx.lineTo(px + 45, 500 - ph);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  
+  // Reduced floating ice shards
+  for (let i = 0; i < 12; i++) {
+    const sx = Math.round(((i * 80 - cameraX * 0.2) % 950 + 950) % 950 - 75);
+    const sy = 180 + (i % 4) * 100;
+    
+    ctx.fillStyle = 'rgba(165, 243, 252, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 12);
+    ctx.lineTo(sx + 6, sy);
+    ctx.lineTo(sx, sy + 12);
+    ctx.lineTo(sx - 6, sy);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawHeartOfDarknessBackground(ctx, time, cameraX) {
+  // Swirling void vortex center
+  const vortexX = 400;
+  const vortexY = 200;
+  for (let ring = 5; ring >= 0; ring--) {
+    const ringSize = 80 + ring * 30;
+    const rotation = time * (0.01 + ring * 0.005) * (ring % 2 === 0 ? 1 : -1);
+    const alpha = 0.1 + ring * 0.05;
+    
+    ctx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;
+    ctx.lineWidth = 3;
+    ctx.save();
+    ctx.translate(vortexX - cameraX * 0.05, vortexY);
+    ctx.rotate(rotation);
+    ctx.beginPath();
+    ctx.arc(0, 0, ringSize, 0, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+  
+  // Dark tendrils
+  ctx.strokeStyle = 'rgba(88, 28, 135, 0.4)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + time * 0.01;
+    const tx = ((vortexX - cameraX * 0.05) + Math.cos(angle) * 150);
+    const ty = vortexY + Math.sin(angle) * 100;
+    
+    ctx.beginPath();
+    ctx.moveTo(vortexX - cameraX * 0.05, vortexY);
+    ctx.quadraticCurveTo(
+      tx + Math.sin(time * 0.05 + i) * 30,
+      ty + Math.cos(time * 0.05 + i) * 30,
+      tx + Math.cos(angle) * 200,
+      ty + Math.sin(angle) * 150
+    );
+    ctx.stroke();
+  }
+  
+  // Void rifts
+  for (let i = 0; i < 4; i++) {
+    const rx = Math.round(((i * 250 - cameraX * 0.15) % 1000) - 100);
+    const ry = 350 + (i % 2) * 80;
+    const pulse = Math.sin(time * 0.08 + i * 2) * 0.4 + 0.6;
+    
+    ctx.strokeStyle = `rgba(168, 85, 247, ${pulse})`;
+    ctx.shadowColor = '#A855F7';
+    ctx.shadowBlur = 20;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(rx + 40, ry, 40, 15, 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawGauntletBackground(ctx, time, cameraX) {
+  // Simplified electric grid
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.15)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < 12; x++) {
+    const gx = Math.round(((x * 80 - cameraX * 0.1) % 1000) - 100);
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, 600);
+    ctx.stroke();
+  }
+  for (let y = 0; y < 8; y++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y * 80);
+    ctx.lineTo(800, y * 80);
+    ctx.stroke();
+  }
+  
+  // Reduced pulsing nodes
+  for (let i = 0; i < 10; i++) {
+    const nx = Math.round(((i * 120 - cameraX * 0.1) % 900 + 900) % 900 - 50);
+    const ny = (i * 80) % 550 + 40;
+    const pulse = Math.sin(time * 0.1 + i * 1.5) * 0.5 + 0.5;
+    
+    ctx.fillStyle = `rgba(34, 211, 238, ${pulse})`;
+    ctx.shadowColor = '#22D3EE';
+    ctx.shadowBlur = 10 * pulse;
+    ctx.beginPath();
+    ctx.arc(nx, ny, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  
+  // Tech panels
+  for (let i = 0; i < 3; i++) {
+    const px = Math.round(((i * 280 - cameraX * 0.08) % 1100) - 100);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.6)';
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.fillRect(px, 420, 100, 70);
+    ctx.strokeRect(px, 420, 100, 70);
+    
+    // Screen glow
+    const screenGlow = Math.sin(time * 0.15 + i) * 0.3 + 0.5;
+    ctx.fillStyle = `rgba(16, 185, 129, ${screenGlow})`;
+    ctx.fillRect(px + 10, 430, 80, 25);
+  }
+}
+
+function drawForbiddenLibraryBackground(ctx, time, cameraX) {
+  // Floating bookshelves
+  for (let i = 0; i < 4; i++) {
+    const bx = Math.round(((i * 240 - cameraX * 0.1) % 1100) - 100);
+    const by = 220 + (i % 2) * 150;
+    
+    // Shelf
+    ctx.fillStyle = '#3D2914';
+    ctx.fillRect(bx, by, 120, 80);
+    ctx.fillStyle = '#5D4024';
+    ctx.fillRect(bx, by, 120, 5);
+    ctx.fillRect(bx, by + 75, 120, 5);
+    
+    // Books
+    for (let b = 0; b < 8; b++) {
+      const bookColor = ['#6B21A8', '#1E40AF', '#065F46', '#9A3412', '#7C2D12'][b % 5];
+      ctx.fillStyle = bookColor;
+      ctx.fillRect(bx + 5 + b * 14, by + 10, 12, 60);
+    }
+  }
+  
+  // Reduced glowing runes
+  for (let i = 0; i < 8; i++) {
+    const rx = Math.round(((i * 120 - cameraX * 0.15) % 950 + 950) % 950 - 75);
+    const ry = 100 + (i % 4) * 130;
+    const pulse = Math.sin(time * 0.08 + i * 1.5) * 0.4 + 0.6;
+    
+    ctx.strokeStyle = `rgba(167, 139, 250, ${pulse})`;
+    ctx.shadowColor = '#A78BFA';
+    ctx.shadowBlur = 15 * pulse;
+    ctx.lineWidth = 2;
+    
+    ctx.beginPath();
+    if (i % 3 === 0) {
+      ctx.arc(rx, ry, 15, 0, Math.PI * 2);
+    } else if (i % 3 === 1) {
+      ctx.moveTo(rx, ry - 15);
+      ctx.lineTo(rx + 15, ry + 10);
+      ctx.lineTo(rx - 15, ry + 10);
+      ctx.closePath();
+    } else {
+      ctx.rect(rx - 10, ry - 10, 20, 20);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  
+  // Mystical fog
+  const fogGrad = ctx.createLinearGradient(0, 450, 0, 600);
+  fogGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
+  fogGrad.addColorStop(1, 'rgba(99, 102, 241, 0.25)');
+  ctx.fillStyle = fogGrad;
+  ctx.fillRect(0, 450, 800, 150);
+}
+
+function drawSpaceBackground(ctx, time, cameraX) {
+  // Deep space gradient
+  const gradient = ctx.createLinearGradient(0, 0, 0, 600);
+  gradient.addColorStop(0, '#020817');
+  gradient.addColorStop(0.3, '#0A0F1F');
+  gradient.addColorStop(0.6, '#0F172A');
+  gradient.addColorStop(1, '#020817');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 800, 600);
+  
+  // Simplified nebula
+  const nebulaX = 400;
+  const nebulaY = 250;
+  const pulse = Math.sin(time * 0.01) * 0.1 + 0.15;
+  
+  const nebulaGrad = ctx.createRadialGradient(nebulaX, nebulaY, 0, nebulaX, nebulaY, 180);
+  nebulaGrad.addColorStop(0, `rgba(139, 92, 246, ${pulse * 0.5})`);
+  nebulaGrad.addColorStop(0.4, `rgba(79, 70, 229, ${pulse * 0.3})`);
+  nebulaGrad.addColorStop(0.7, `rgba(99, 102, 241, ${pulse * 0.1})`);
+  nebulaGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = nebulaGrad;
+  ctx.fillRect(nebulaX - 180, nebulaY - 180, 360, 360);
+  
+  // Reduced stars
+  for (let layer = 0; layer < 3; layer++) {
+    const parallax = 0.01 + layer * 0.02;
+    for (let i = 0; i < 20; i++) {
+      const starX = Math.round(((i * 110 + layer * 180 - cameraX * parallax) % 900 + 900) % 900 - 50);
+      const starY = (i * 73 + layer * 50) % 550 + 25;
+      const twinkle = Math.sin(time * 0.06 + i * 1.5 + layer * 2) * 0.4 + 0.6;
+      
+      ctx.fillStyle = layer === 0 ? '#FFFFFF' : layer === 1 ? '#E0F2FE' : '#DDD6FE';
+      ctx.globalAlpha = twinkle * (0.9 - layer * 0.15);
+      ctx.beginPath();
+      ctx.arc(starX, starY, 1 + layer * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  
+  // Single distant planet
+  const planetX = Math.round((650 - cameraX * 0.03) % 1000);
+  const planetY = 180;
+  
+  const planetGrad = ctx.createRadialGradient(planetX - 15, planetY - 15, 0, planetX, planetY, 40);
+  planetGrad.addColorStop(0, '#7C3AED');
+  planetGrad.addColorStop(0.6, '#5B21B6');
+  planetGrad.addColorStop(1, '#4C1D95');
+  ctx.fillStyle = planetGrad;
+  ctx.beginPath();
+  ctx.arc(planetX, planetY, 40, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Planet ring
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.4)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(planetX, planetY, 64, 12, 0.3, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawVoidBackground(ctx, time, cameraX) {
+  // Floating islands
+  ctx.fillStyle = '#3f3f46';
+  for (let i = 0; i < 4; i++) {
+    const ix = Math.round(((i * 300 - cameraX * 0.08) % 1300) - 150);
+    const iy = 320 + Math.sin(time * 0.02 + i * 2) * 25;
+    const size = 60 + (i % 2) * 40;
+    
+    // Island shadow
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.ellipse(ix + size / 2, iy + 15, size / 2 + 5, size / 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Island body
+    ctx.fillStyle = '#3f3f46';
+    ctx.beginPath();
+    ctx.ellipse(ix + size / 2, iy, size / 2, size / 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Island top
+    ctx.fillStyle = '#52525b';
+    ctx.beginPath();
+    ctx.ellipse(ix + size / 2, iy - 8, size / 2 - 8, size / 6, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Void rifts with glow
+  for (let i = 0; i < 6; i++) {
+    const riftX = Math.round(((i * 180 - cameraX * 0.12) % 1000) - 80);
+    const riftY = 180 + i * 50;
+    const pulse = Math.sin(time * 0.06 + i) * 0.4 + 0.6;
+    
+    // Glow
+    ctx.strokeStyle = `rgba(168, 85, 247, ${pulse * 0.3})`;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(riftX, riftY);
+    ctx.bezierCurveTo(
+      riftX + 40, riftY + Math.sin(time * 0.04 + i) * 30,
+      riftX + 80, riftY - Math.sin(time * 0.04 + i) * 30,
+      riftX + 120, riftY
+    );
+    ctx.stroke();
+    
+    // Core
+    ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+export function drawPlatform(ctx, platform, px, time, biome) {
+  const { platforms } = biome;
+  
+  if (platform.type === 'ground') {
+    const groundGrad = ctx.createLinearGradient(px, platform.y, px, platform.y + platform.height);
+    groundGrad.addColorStop(0, platforms.ground.fill);
+    groundGrad.addColorStop(1, '#0F172A');
+    ctx.fillStyle = groundGrad;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    
+    // Top surface
+    ctx.fillStyle = platforms.ground.top;
+    ctx.fillRect(px, platform.y, platform.width, 6);
+    
+  } else if (platform.type === 'magic') {
+    ctx.fillStyle = platforms.magic.fill;
+    ctx.shadowColor = platforms.magic.glow;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    
+    // Magic runes
+    ctx.fillStyle = platforms.magic.glow;
+    ctx.globalAlpha = 0.5 + Math.sin(time * 0.1) * 0.3;
+    for (let r = 0; r < platform.width / 20; r++) {
+      ctx.beginPath();
+      ctx.arc(px + 10 + r * 20, platform.y + 10, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    
+  } else if (platform.type === 'obstacle') {
+    const obstGrad = ctx.createLinearGradient(px, platform.y, px + platform.width, platform.y + platform.height);
+    obstGrad.addColorStop(0, '#475569');
+    obstGrad.addColorStop(0.5, '#334155');
+    obstGrad.addColorStop(1, '#1E293B');
+    ctx.fillStyle = obstGrad;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 2);
+    ctx.fill();
+    
+    // Cracks
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + platform.width * 0.3, platform.y);
+    ctx.lineTo(px + platform.width * 0.4, platform.y + platform.height * 0.5);
+    ctx.lineTo(px + platform.width * 0.2, platform.y + platform.height);
+    ctx.stroke();
+    
+  } else if (platform.type === 'lava') {
+    // Lava platform (volcano biome)
+    ctx.fillStyle = platforms.lava?.fill || '#EA580C';
+    ctx.shadowColor = platforms.lava?.glow || '#F97316';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    
+    // Bubbling effect
+    ctx.fillStyle = '#FBBF24';
+    for (let b = 0; b < platform.width / 25; b++) {
+      const bubbleY = platform.y + 5 + Math.sin(time * 0.2 + b) * 3;
+      ctx.beginPath();
+      ctx.arc(px + 12 + b * 25, bubbleY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    
+  } else if (platform.type === 'ice') {
+    // Ice platform (ice biome)
+    ctx.fillStyle = platforms.ice?.fill || '#A5F3FC';
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    
+    // Shine
+    ctx.fillStyle = '#fff';
+    ctx.globalAlpha = 0.4;
+    ctx.fillRect(px + 5, platform.y + 3, platform.width * 0.6, 3);
+    ctx.globalAlpha = 1;
+    
+  } else if (platform.type === 'void') {
+    // Void platform (void biome)
+    const voidPulse = Math.sin(time * 0.1) * 0.3 + 0.7;
+    ctx.fillStyle = platforms.void?.fill || '#4C1D95';
+    ctx.globalAlpha = voidPulse;
+    ctx.shadowColor = '#A855F7';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    
+  } else {
+    // Normal platform
+    ctx.fillStyle = platforms.normal.fill;
+    ctx.beginPath();
+    ctx.roundRect(px, platform.y, platform.width, platform.height, 4);
+    ctx.fill();
+    
+    // Highlight
+    ctx.fillStyle = platforms.normal.highlight;
+    ctx.fillRect(px + 2, platform.y + 2, platform.width - 4, 4);
+  }
+}
+
+export function drawEnvironmentalHazard(ctx, hazard, hx, time, biomeKey) {
+  switch (hazard.type) {
+    case 'lava':
+      drawLavaHazard(ctx, hazard, hx, time);
+      break;
+    case 'icicle':
+      drawIcicleHazard(ctx, hazard, hx, time);
+      break;
+    case 'voidZone':
+      drawVoidZoneHazard(ctx, hazard, hx, time);
+      break;
+    default:
+      drawDefaultHazard(ctx, hazard, hx, time);
+  }
+}
+
+function drawLavaHazard(ctx, hazard, hx, time) {
+  const pulse = Math.sin(time * 0.15) * 0.3 + 0.7;
+  ctx.fillStyle = `rgba(234, 88, 12, ${pulse})`;
+  ctx.shadowColor = '#F97316';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.ellipse(hx + hazard.width / 2, hazard.y + hazard.height / 2, hazard.width / 2, hazard.height / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawIcicleHazard(ctx, hazard, hx, time) {
+  ctx.fillStyle = '#A5F3FC';
+  ctx.shadowColor = '#38BDF8';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(hx, hazard.y);
+  ctx.lineTo(hx + hazard.width / 2, hazard.y + hazard.height);
+  ctx.lineTo(hx + hazard.width, hazard.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawVoidZoneHazard(ctx, hazard, hx, time) {
+  const pulse = Math.sin(time * 0.1) * 0.3 + 0.5;
+  ctx.fillStyle = `rgba(124, 58, 237, ${pulse})`;
+  ctx.shadowColor = '#A855F7';
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.ellipse(hx + hazard.width / 2, hazard.y + hazard.height / 2, hazard.width / 2, hazard.height / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawDefaultHazard(ctx, hazard, hx, time) {
+  const pulse = Math.sin(time * 0.2) * 0.3 + 0.7;
+  ctx.fillStyle = `rgba(124, 58, 237, ${pulse})`;
+  ctx.shadowColor = '#A855F7';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.ellipse(hx + 15, hazard.y + 10, 15, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#C084FC';
+  ctx.beginPath();
+  ctx.arc(hx + 10 + Math.sin(time * 0.3) * 3, hazard.y + 5, 3, 0, Math.PI * 2);
+  ctx.arc(hx + 20 + Math.cos(time * 0.25) * 2, hazard.y + 3, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
